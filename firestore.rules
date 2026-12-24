@@ -1,0 +1,212 @@
+rules_version = '2';
+
+// ===============================================================
+// Assumed Data Model - BAA Osório (Alunos & Corpo de Alunos Web)
+// ===============================================================
+//
+// Collection: users/{userId}
+// Document ID: Firebase Auth UID
+// Fields:
+//   - uid: string (required, immutable) - UID no Firebase Auth
+//   - matricula: string (required, size 1..30) - Matrícula militar
+//   - nomeDeGuerra: string (required, size 1..80) - Nome de guerra militar
+//   - postoGraduacao: string (required, size 1..60) - Posto ou graduação
+//   - graduacao: string (optional, 'SD'|'SG'|'TEN'|'CAP'|'MAJ'|'TCEL'|'CEL')
+//   - isAdmin: bool (optional) - Novo campo que identifica conta do Corpo de Alunos / Administrador
+//   - contaAdministrador: bool (optional) - Campo booleano explícito de administrador
+//   - corpoDeAlunos: bool (optional) - Campo booleano explícito do Corpo de Alunos
+//   - role: string (optional, 'admin' | 'aluno') - Papel de acesso
+//   - tipoConta: string (optional, 'corpo_de_alunos' | 'administrador' | 'aluno') - Tipo de conta
+//   - createdAt: number (optional) - Timestamp de criação
+//   - lastLoginAt: number (optional) - Timestamp do último login
+//
+// Collection: admins/{adminUid}
+// Document ID: Firebase Auth UID
+// Fields:
+//   - uid: string (required)
+//   - matricula: string (required, 7 dígitos numéricos)
+//   - nomeDeGuerra: string (required, size 1..80)
+//   - postoGraduacao: string (required, 'SD'|'SG'|'TEN'|'CAP'|'MAJ'|'TCEL'|'CEL')
+//   - graduacao: string (required, 'SD'|'SG'|'TEN'|'CAP'|'MAJ'|'TCEL'|'CEL')
+//   - isAdmin: bool (required, true)
+//   - contaAdministrador: bool (required, true)
+//   - corpoDeAlunos: bool (required, true)
+//   - role: string (required, 'admin')
+//   - tipoConta: string (required, 'corpo_de_alunos' | 'administrador')
+//   - setor: string (optional, 'Corpo de Alunos')
+//   - unidade: string (optional, size 0..80)
+//   - createdAt: number (required)
+//   - lastLoginAt: number (required)
+//
+// Collection: occurrences/{occurrenceId}
+// Document ID: BA_00001..BA_99999
+// Fields:
+//   - numeroIdentificacao: string (required, size 1..20)
+//   - statusRevisao: string (required, 'Não Revisado' | 'Revisado' | 'Indeferido')
+//   - status: string (required, 'Não Revisado' | 'Revisado' | 'Indeferido')
+//   - userMatricula: string (required, size 1..30)
+//   - nomeDeGuerra: string (required, size 1..80)
+//   - dataOcorrencia: string (required, size 1..20)
+//   - fato: string (required, size 1..200)
+//   - historicoOcorrencia: string (optional, size 0..50000)
+//   - isSent: bool (required)
+//   - createdAt: number (required)
+//
+// Collection: veiculos/{placa}
+// Document ID: Placa do veículo (ex.: IOJ1A07)
+// Fields (todos obrigatórios no cadastro):
+//   - nome: string (required, size 1..120)
+//   - numero: string (required, size 1..30)
+//   - placa: string (required, size 1..15)
+//   - marca: string (required, size 1..80)
+//   - modelo: string (required, size 1..80)
+//   - cor: string (required, size 1..60)
+//   - pelotao: string (required, size 1..60)
+//
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && (
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid)) ||
+        (
+          exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+          (
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('isAdmin', false) == true ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('contaAdministrador', false) == true ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('corpoDeAlunos', false) == true ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('role', '') == 'admin' ||
+            get(/databases/$(database)/documents/users/$(request.auth.uid)).data.get('tipoConta', '') in ['administrador', 'corpo_de_alunos']
+          )
+        )
+      );
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function validStringLength(field, minLen, maxLen) {
+      return request.resource.data[field] is string &&
+        request.resource.data[field].size() >= minLen &&
+        request.resource.data[field].size() <= maxLen;
+    }
+
+    function isValidReviewStatus(statusVal) {
+      return statusVal is string &&
+        statusVal in ['Não Revisado', 'Revisado', 'Indeferido'];
+    }
+
+    function isValidGraduacaoCorpoAlunos(grad) {
+      return grad is string &&
+        grad in ['SD', 'SG', 'TEN', 'CAP', 'MAJ', 'TCEL', 'CEL'];
+    }
+
+    function isValidUserProfile(data) {
+      return hasRequiredFields(['uid', 'matricula', 'nomeDeGuerra', 'postoGraduacao']) &&
+        data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128 &&
+        data.matricula is string && data.matricula.size() >= 1 && data.matricula.size() <= 30 &&
+        data.nomeDeGuerra is string && data.nomeDeGuerra.size() >= 1 && data.nomeDeGuerra.size() <= 80 &&
+        data.postoGraduacao is string && data.postoGraduacao.size() >= 1 && data.postoGraduacao.size() <= 60;
+    }
+
+    function isValidAdminProfile(data) {
+      return isValidUserProfile(data) &&
+        data.matricula.matches('^[0-9]{7}$') &&
+        isValidGraduacaoCorpoAlunos(data.postoGraduacao) &&
+        data.isAdmin == true &&
+        data.contaAdministrador == true &&
+        data.role == 'admin' &&
+        data.tipoConta in ['administrador', 'corpo_de_alunos'];
+    }
+
+    function isValidOccurrence(data) {
+      return hasRequiredFields(['numeroIdentificacao', 'statusRevisao', 'userMatricula', 'nomeDeGuerra', 'dataOcorrencia', 'fato']) &&
+        validStringLength('numeroIdentificacao', 1, 20) &&
+        validStringLength('userMatricula', 1, 30) &&
+        validStringLength('nomeDeGuerra', 1, 80) &&
+        validStringLength('dataOcorrencia', 1, 20) &&
+        validStringLength('fato', 1, 200) &&
+        isValidReviewStatus(data.statusRevisao);
+    }
+
+    function isValidVeiculo() {
+      return hasRequiredFields(['nome', 'numero', 'placa', 'marca', 'modelo', 'cor', 'pelotao']) &&
+        validStringLength('nome', 1, 120) &&
+        validStringLength('numero', 1, 30) &&
+        validStringLength('placa', 1, 15) &&
+        validStringLength('marca', 1, 80) &&
+        validStringLength('modelo', 1, 80) &&
+        validStringLength('cor', 1, 60) &&
+        validStringLength('pelotao', 1, 60);
+    }
+
+    // ===============================================================
+    // Collection Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUserProfile(request.resource.data);
+      allow update: if (isOwner(userId) || isAdmin()) && isValidUserProfile(request.resource.data) &&
+        request.resource.data.uid == resource.data.uid;
+      allow delete: if isAdmin();
+    }
+
+    match /users_by_matricula/{matricula} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() &&
+        request.resource.data.matricula == matricula &&
+        request.resource.data.matricula is string &&
+        request.resource.data.matricula.size() <= 30;
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{adminId} {
+      allow read: if isOwner(adminId) || isAdmin();
+      allow create, update: if isOwner(adminId) && isValidAdminProfile(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /admins_by_matricula/{matricula} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() &&
+        request.resource.data.matricula == matricula &&
+        request.resource.data.matricula.matches('^[0-9]{7}$') &&
+        request.resource.data.isAdmin == true &&
+        request.resource.data.contaAdministrador == true;
+      allow delete: if isAdmin();
+    }
+
+    match /occurrences/{occurrenceId} {
+      allow read: if isAuthenticated();
+      allow create: if isAuthenticated() && isValidOccurrence(request.resource.data);
+      allow update: if isAuthenticated() && isValidOccurrence(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /metadata/{docId} {
+      allow read, write: if isAuthenticated();
+    }
+
+    match /veiculos/{placa} {
+      allow read: if isAuthenticated();
+      allow create, update: if isAuthenticated() && isValidVeiculo();
+      allow delete: if isAdmin();
+    }
+  }
+}

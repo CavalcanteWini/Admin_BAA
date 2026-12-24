@@ -1,0 +1,11 @@
+{
+  "name": "baa-corpo-de-alunos-web",
+  "version": "1.0.0",
+  "description": "Sistema Web do Corpo de Alunos e Auditoria de Relatórios - BAA Osório (Brigada Militar RS)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "dev": "node server.mjs"
+  }
+}

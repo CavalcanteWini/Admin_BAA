@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAA Osório — Corpo de Alunos | Login e Registro</title>
+  <link rel="icon" type="image/jpeg" href="./public/img_bm_logo.jpg">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+
+<body>
+  <!-- Aviso de Conexão Obrigatória (Aplicação 100% Online) -->
+  <div id="offline-banner" class="offline-banner" role="alert" aria-live="assertive" hidden>
+    ⚠️ Sem conexão com a internet! Esta aplicação do Corpo de Alunos opera exclusivamente online conectada ao Banco de Dados (login, ocorrências e veículos).
+  </div>
+
+  <!-- ====================================================================
+       TELA DE AUTENTICAÇÃO DO CORPO DE ALUNOS (LOGIN E REGISTRO)
+       ==================================================================== -->
+  <div id="auth-view" class="auth-view">
+    <header class="auth-hero">
+      <div class="auth-hero-inner">
+        <img src="./public/img_bm_logo.jpg"
+          alt="Brasão da Escola de Formação e Especialização de Soldados de Osório - Brigada Militar RS"
+          class="bm-logo-hero" width="96" height="96" fetchpriority="high">
+        <div class="auth-hero-badge">BRIGADA MILITAR DO RIO GRANDE DO SUL • DEC / EsFHEP OSÓRIO</div>
+        <h1 class="auth-hero-title">BAA - OSÓRIO | CORPO DE ALUNOS</h1>
+        <p class="auth-hero-subtitle">
+          Sistema Web do Corpo de Alunos para Visualização, Revisão de Ocorrências e Controle de Veículos Cadastrados (`BAA_alunos`)
+        </p>
+      </div>
+    </header>
+
+    <main class="auth-main">
+      <section class="auth-card" aria-labelledby="auth-card-heading">
+        <div class="card-top-bar"></div>
+        <div class="auth-card-body">
+          <div class="auth-tabs" role="tablist" aria-label="Modo de acesso ao Corpo de Alunos">
+            <button type="button" id="tab-login-btn" class="auth-tab active" role="tab" aria-selected="true"
+              aria-controls="login-form-panel">
+              Login — Corpo de Alunos
+            </button>
+            <button type="button" id="tab-register-btn" class="auth-tab" role="tab" aria-selected="false"
+              aria-controls="register-form-panel">
+              Registro — Novo Cadastro
+            </button>
+          </div>
+
+          <h2 id="auth-card-heading" class="visually-hidden">Autenticação do Corpo de Alunos</h2>
+
+          <!-- Alerta de Feedback (Erro ou Sucesso) -->
+          <div id="auth-alert" class="alert-box" role="alert" aria-live="polite" hidden></div>
+
+          <!-- FORMULÁRIO DE LOGIN -->
+          <div id="login-form-panel" role="tabpanel" aria-labelledby="tab-login-btn">
+            <form id="login-form" method="post" novalidate>
+              <div class="form-group">
+                <label for="login-matricula" class="input-label">
+                  MATRÍCULA (7 NÚMEROS OBRIGATÓRIO) <span class="required-mark">*</span>
+                </label>
+                <input type="text" id="login-matricula" name="username" class="m2-input" inputmode="numeric"
+                  minlength="7" maxlength="7" pattern="\d{7}" placeholder="Digite os 7 números da matrícula"
+                  autocomplete="username" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"
+                  required>
+              </div>
+
+              <div class="form-group">
+                <label for="login-password" class="input-label">
+                  SENHA (APENAS NÚMEROS, MÍNIMO 6 DÍGITOS) <span class="required-mark">*</span>
+                </label>
+                <div class="password-input-wrapper">
+                  <input type="password" id="login-password" name="password" class="m2-input" inputmode="numeric"
+                    minlength="6" pattern="\d{6,}" placeholder="Digite sua senha numérica (mín. 6 dígitos)"
+                    autocomplete="current-password" enterkeyhint="done" required>
+                  <button type="button" id="toggle-login-password" class="password-toggle-btn"
+                    aria-label="Mostrar senha" aria-pressed="false">
+                    Mostrar
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" id="login-submit-btn" class="btn btn-primary btn-block">
+                ENTRAR NO CORPO DE ALUNOS
+              </button>
+            </form>
+          </div>
+
+          <!-- FORMULÁRIO DE REGISTRO NO BANCO DE DADOS -->
+          <div id="register-form-panel" role="tabpanel" aria-labelledby="tab-register-btn" hidden>
+            <div class="admin-firestore-notice">
+              <strong>Cadastro 100% Online no Banco de Dados:</strong> Os dados de login do Corpo de Alunos são
+              registrados diretamente no banco de dados (com o campo de administrador
+              <code>isAdmin: true</code> / <code>corpoDeAlunos: true</code>), com acesso à visualização de ocorrências e gestão de veículos cadastrados.
+            </div>
+
+            <form id="register-form" method="post" novalidate>
+              <div class="form-group">
+                <label for="reg-posto" class="input-label">
+                  GRADUAÇÃO / POSTO <span class="required-mark">*</span>
+                </label>
+                <select id="reg-posto" name="postoGraduacao" class="m2-input" required>
+                  <option value="">Selecione a Graduação...</option>
+                  <option value="SD">SD</option>
+                  <option value="SG">SG</option>
+                  <option value="TEN">TEN</option>
+                  <option value="CAP">CAP</option>
+                  <option value="MAJ">MAJ</option>
+                  <option value="TCEL">TCEL</option>
+                  <option value="CEL">CEL</option>
+                </select>
+              </div>
+
+              <div class="form-group">
+                <label for="reg-nome-guerra" class="input-label">
+                  NOME DE GUERRA <span class="required-mark">*</span>
+                </label>
+                <input type="text" id="reg-nome-guerra" name="nomeDeGuerra" class="m2-input uppercase-input"
+                  placeholder="Ex: CAVALCANTE" autocomplete="name" enterkeyhint="next" maxlength="60" required>
+              </div>
+
+              <div class="form-group">
+                <label for="reg-matricula" class="input-label">
+                  MATRÍCULA (APENAS NÚMEROS, 7 NÚMEROS OBRIGATÓRIO) <span class="required-mark">*</span>
+                </label>
+                <input type="text" id="reg-matricula" name="matricula" class="m2-input" inputmode="numeric"
+                  minlength="7" maxlength="7" pattern="\d{7}" placeholder="Exatamente 7 dígitos numéricos (ex: 1234567)"
+                  autocomplete="username" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next"
+                  required>
+              </div>
+
+              <div class="form-group">
+                <label for="reg-password" class="input-label">
+                  SENHA (APENAS NÚMEROS, MÍNIMO 6 DÍGITOS) <span class="required-mark">*</span>
+                </label>
+                <div class="password-input-wrapper">
+                  <input type="password" id="reg-password" name="new-password" class="m2-input" inputmode="numeric"
+                    minlength="6" pattern="\d{6,}" placeholder="Apenas números (mínimo 6 dígitos)"
+                    autocomplete="new-password" enterkeyhint="done" required>
+                  <button type="button" id="toggle-reg-password" class="password-toggle-btn" aria-label="Mostrar senha"
+                    aria-pressed="false">
+                    Mostrar
+                  </button>
+                </div>
+              </div>
+
+              <button type="submit" id="register-submit-btn" class="btn btn-gold btn-block">
+                REGISTRAR CONTA NO BANCO DE DADOS
+              </button>
+            </form>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script type="module" src="./src/auth.js"></script>
+</body>
+
+</html>

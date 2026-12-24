@@ -1,0 +1,1178 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>BAA Osório — Corpo de Alunos | Painel de Controle</title>
+  <link rel="icon" type="image/jpeg" href="./public/img_bm_logo.jpg">
+  <link rel="stylesheet" href="./src/styles.css">
+</head>
+
+<body>
+  <!-- Overlay de Carregamento da Sessão do Usuário -->
+  <div id="auth-loading-overlay" class="auth-loading-overlay">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Verificando acesso do Corpo de Alunos...</p>
+  </div>
+
+  <!-- Aviso de Conexão Obrigatória (Aplicação 100% Online) -->
+  <div id="offline-banner" class="offline-banner" role="alert" aria-live="assertive" hidden>
+    ⚠️ Sem conexão com a internet! Esta aplicação do Corpo de Alunos opera exclusivamente online conectada ao Banco de Dados (login, ocorrências e veículos).
+  </div>
+
+  <!-- ====================================================================
+       PAINEL DO CORPO DE ALUNOS (OCORRÊNCIAS E VEÍCULOS ADICIONADOS)
+       ==================================================================== -->
+  <div id="dashboard-view" class="dashboard-view">
+    <header class="top-app-bar">
+      <div class="top-app-bar-left">
+        <img src="./public/img_bm_logo.jpg" alt="Logo Brigada Militar RS" class="bm-logo-small" width="44" height="44">
+        <div>
+          <div class="app-bar-title">BAA - OSÓRIO • CORPO DE ALUNOS</div>
+          <div id="app-bar-subtitle" class="app-bar-subtitle">
+            VISUALIZAÇÃO CENTRAL DE OCORRÊNCIAS E VEÍCULOS CADASTRADOS
+          </div>
+        </div>
+      </div>
+
+      <div class="top-app-bar-right">
+        <div class="admin-profile-pill" id="admin-profile-pill">
+          <span class="admin-role-tag">CORPO DE ALUNOS</span>
+          <span id="admin-display-name">CARREGANDO...</span>
+        </div>
+        <button type="button" id="btn-refresh-occurrences" class="btn btn-outline-light"
+          title="Sincronizar com o Firebase">
+          Sincronizar Dados
+        </button>
+        <button type="button" id="btn-logout" class="btn btn-danger-outline">
+          Sair
+        </button>
+      </div>
+    </header>
+
+    <!-- Navegação Principal entre Páginas do Corpo de Alunos -->
+    <nav class="dashboard-nav" aria-label="Páginas do sistema do Corpo de Alunos">
+      <div class="dashboard-nav-inner">
+        <button type="button" id="nav-page-occurrences" class="nav-page-btn active" aria-current="page">
+          📋 Ocorrências Cadastradas
+          <span id="nav-badge-occurrences" class="nav-count-badge">0</span>
+        </button>
+
+        <button type="button" id="nav-page-vehicles" class="nav-page-btn">
+          🚓 Veículos Adicionados
+          <span id="nav-badge-vehicles" class="nav-count-badge">0</span>
+        </button>
+      </div>
+    </nav>
+
+    <main class="dashboard-main">
+      <!-- Feedback / Toast Banner Global -->
+      <div id="dashboard-toast" class="toast-banner" role="status" aria-live="polite" hidden></div>
+
+      <!-- ================================================================
+           PÁGINA A: OCORRÊNCIAS CADASTRADAS
+           ================================================================ -->
+      <div id="page-occurrences" class="dashboard-page">
+        <!-- Resumo Estatístico (KPI Cards) -->
+        <section class="stats-grid" aria-label="Resumo de relatórios armazenados no Banco de Dados">
+          <article class="stat-card stat-total">
+            <div class="stat-label">TOTAL DE RELATÓRIOS</div>
+            <div class="stat-value" id="stat-total-count">0</div>
+            <div class="stat-desc">Enviados por todos os alunos do BAA</div>
+          </article>
+
+          <article class="stat-card stat-unreviewed">
+            <div class="stat-label">NÃO REVISADOS</div>
+            <div class="stat-value" id="stat-unreviewed-count">0</div>
+            <div class="stat-desc">Aguardando análise do Corpo de Alunos</div>
+          </article>
+
+          <article class="stat-card stat-reviewed">
+            <div class="stat-label">REVISADOS (DEFERIDOS)</div>
+            <div class="stat-value" id="stat-reviewed-count">0</div>
+            <div class="stat-desc">Relatórios validados pelo Corpo de Alunos</div>
+          </article>
+
+          <article class="stat-card stat-rejected">
+            <div class="stat-label">INDEFERIDOS</div>
+            <div class="stat-value" id="stat-rejected-count">0</div>
+            <div class="stat-desc">Relatórios apontados com pendências</div>
+          </article>
+
+          <article class="stat-card stat-vehicles-kpi">
+            <div class="stat-label">VEÍCULOS ADICIONADOS</div>
+            <div class="stat-value" id="stat-vehicles-count">0</div>
+            <div class="stat-desc">
+              <button type="button" id="btn-goto-vehicles-kpi" class="link-action-btn">
+                Abrir página de veículos →
+              </button>
+            </div>
+          </article>
+        </section>
+
+        <!-- Painel de Pesquisa e Filtros (<search> landmark moderno) -->
+        <search class="search-panel" aria-label="Pesquisa e filtragem de relatórios">
+          <form id="filter-form" class="filter-form" method="get">
+            <div class="filter-field">
+              <label for="search-numero" class="input-label">PESQUISAR POR NUMERAÇÃO (Nº DO BA)</label>
+              <input type="search" id="search-numero" name="numero" class="m2-input"
+                placeholder="Ex: 00001, 1 ou BA_00001" autocorrect="off" autocapitalize="off" spellcheck="false">
+            </div>
+
+            <div class="filter-field">
+              <label for="search-date-picker" class="input-label">PESQUISAR POR DATA (CALENDÁRIO)</label>
+              <input type="date" id="search-date-picker" name="dataCalendario" class="m2-input">
+            </div>
+
+            <div class="filter-field">
+              <label for="search-date-text" class="input-label">OU DIGITE A DATA (DD/MM/AAAA)</label>
+              <input type="search" id="search-date-text" name="dataTexto" class="m2-input"
+                placeholder="Ex: 04/11/2026 ou 11/2026" autocorrect="off" autocapitalize="off" spellcheck="false">
+            </div>
+
+            <div class="filter-field">
+              <label for="filter-status" class="input-label">STATUS DE REVISÃO</label>
+              <select id="filter-status" name="status" class="m2-input">
+                <option value="TODOS">Todos os Status</option>
+                <option value="Não Revisado">Não Revisado</option>
+                <option value="Revisado">Revisado</option>
+                <option value="Indeferido">Indeferido</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="search-general" class="input-label">FILTRAR POR ALUNO / MATRÍCULA / FATO</label>
+              <input type="search" id="search-general" name="termo" class="m2-input"
+                placeholder="Nome de guerra, matrícula ou natureza..." autocorrect="off" autocapitalize="off"
+                spellcheck="false">
+            </div>
+
+            <div class="filter-field">
+              <label for="sort-order" class="input-label">ORDENAÇÃO DA LISTA</label>
+              <select id="sort-order" name="ordem" class="m2-input">
+                <option value="DESC" selected>Mais recente ao mais antigo (Padrão)</option>
+                <option value="ASC">Mais antigo ao mais recente</option>
+                <option value="NUM_DESC">Numeração (Maior para Menor)</option>
+                <option value="NUM_ASC">Numeração (Menor para Maior)</option>
+              </select>
+            </div>
+
+            <div class="filter-actions">
+              <button type="reset" id="btn-clear-filters" class="btn btn-secondary">
+                LIMPAR PESQUISA
+              </button>
+            </div>
+          </form>
+        </search>
+
+        <!-- Barra de Ações em Lote / Seleção para Exclusão -->
+        <section class="bulk-toolbar" aria-label="Ações de seleção e exclusão de relatórios">
+          <div class="bulk-toolbar-left">
+            <div class="checkbox-row">
+              <input type="checkbox" id="select-all-checkbox" class="native-checkbox">
+              <label for="select-all-checkbox" class="select-all-label">
+                Selecionar todos os relatórios listados (<span id="visible-reports-count">0</span>)
+              </label>
+            </div>
+            <span id="selected-counter-badge" class="selected-counter-badge" hidden>
+              0 selecionados
+            </span>
+          </div>
+
+          <div class="bulk-toolbar-right">
+            <button type="button" id="btn-clear-selection" class="btn btn-secondary btn-sm" hidden>
+              Desmarcar Seleção
+            </button>
+            <button type="button" id="btn-delete-selected" class="btn btn-danger" disabled>
+              EXCLUIR RELATÓRIOS SELECIONADOS (<span id="delete-btn-count">0</span>)
+            </button>
+          </div>
+        </section>
+
+        <!-- Tabela Responsiva de Ocorrências -->
+        <section class="occurrences-section" aria-labelledby="occurrences-table-caption">
+          <div id="loading-indicator" class="loading-state">
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Carregando ocorrências de todos os usuários diretamente do banco de dados...</p>
+          </div>
+
+          <div id="empty-state" class="empty-state" hidden>
+            <h3>Nenhum relatório encontrado</h3>
+            <p id="empty-state-message">
+              Não há ocorrências correspondentes aos critérios de data ou numeração pesquisados.
+            </p>
+          </div>
+
+          <div id="table-region" tabindex="0" role="region" aria-labelledby="occurrences-table-caption"
+            class="table-wrapper" hidden>
+            <table class="occurrences-table">
+              <caption id="occurrences-table-caption" class="table-caption">
+                Relatórios de ocorrências gerados pelo aplicativo BAA_alunos — Corpo de Alunos.
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col" class="col-select">Sel.</th>
+                  <th scope="col" class="col-numero">Nº Relatório</th>
+                  <th scope="col" class="col-data">Data / Horário</th>
+                  <th scope="col" class="col-autor">Aluno / Militar Autor</th>
+                  <th scope="col" class="col-fato">Natureza / Fato e Local</th>
+                  <th scope="col" class="col-envolvidos">Pessoa Atendida / Anexos</th>
+                  <th scope="col" class="col-status">Status de Revisão</th>
+                  <th scope="col" class="col-acoes">Ações / Revisar</th>
+                </tr>
+              </thead>
+              <tbody id="occurrences-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <!-- ================================================================
+           PÁGINA B: VEÍCULOS ADICIONADOS (LISTA, CADASTRO, EDIÇÃO, DETALHES E EXCLUSÃO)
+           ================================================================ -->
+      <div id="page-vehicles" class="dashboard-page" hidden>
+        <!-- Resumo Estatístico de Veículos -->
+        <section class="stats-grid" aria-label="Resumo de veículos cadastrados no Firebase">
+          <article class="stat-card stat-total">
+            <div class="stat-label">TOTAL DE VEÍCULOS ADICIONADOS</div>
+            <div class="stat-value" id="veh-stat-total">0</div>
+            <div class="stat-desc">Cadastrados na coleção <code>veiculos</code> do banco de dados</div>
+          </article>
+
+          <article class="stat-card stat-reviewed">
+            <div class="stat-label">VEÍCULOS EXIBIDOS NA BUSCA</div>
+            <div class="stat-value" id="veh-stat-filtered">0</div>
+            <div class="stat-desc">Correspondentes aos filtros atuais</div>
+          </article>
+
+          <article class="stat-card stat-vehicles-kpi">
+            <div class="stat-label">PELOTÕES REGISTRADOS</div>
+            <div class="stat-value" id="veh-stat-pelotoes">0</div>
+            <div class="stat-desc">Pelotões com veículos vinculados</div>
+          </article>
+        </section>
+
+        <!-- Barra de Ações da Página de Veículos -->
+        <section class="bulk-toolbar vehicles-header-toolbar" aria-label="Ações da página de veículos adicionados">
+          <div class="bulk-toolbar-left">
+            <div>
+              <h2 class="section-heading-inline">VEÍCULOS ADICIONADOS — CORPO DE ALUNOS</h2>
+              <p class="section-subheading-inline">
+                Visualize a lista completa de veículos, consulte detalhes, edite informações, exclua ou adicione novos
+                veículos diretamente no Banco de Dados.
+              </p>
+            </div>
+          </div>
+
+          <div class="bulk-toolbar-right">
+            <button type="button" id="btn-open-add-vehicle" class="btn btn-gold">
+              + ADICIONAR NOVO VEÍCULO
+            </button>
+          </div>
+        </section>
+
+        <!-- Painel de Pesquisa e Filtros de Veículos (<search>) -->
+        <search class="search-panel" aria-label="Pesquisa e filtragem de veículos adicionados">
+          <form id="vehicle-filter-form" class="filter-form" method="get">
+            <div class="filter-field">
+              <label for="search-vehicle-query" class="input-label">
+                PESQUISAR POR PLACA, NOME, NÚMERO, MARCA OU MODELO
+              </label>
+              <input type="search" id="search-vehicle-query" name="buscaVeiculo" class="m2-input"
+                placeholder="Ex: IOJ1A07, ALESSANDRO, 01, ONIX..." autocorrect="off" autocapitalize="off"
+                spellcheck="false">
+            </div>
+
+            <div class="filter-field">
+              <label for="filter-vehicle-pelotao" class="input-label">FILTRAR POR PELOTÃO</label>
+              <select id="filter-vehicle-pelotao" name="pelotao" class="m2-input">
+                <option value="TODOS">Todos os Pelotões</option>
+              </select>
+            </div>
+
+            <div class="filter-field">
+              <label for="sort-vehicle-order" class="input-label">ORDENAÇÃO DOS VEÍCULOS</label>
+              <select id="sort-vehicle-order" name="ordemVeiculos" class="m2-input">
+                <option value="NOME_ASC" selected>Nome do Proprietário (A → Z)</option>
+                <option value="NUMERO_ASC">Número do Aluno (Crescente)</option>
+                <option value="PLACA_ASC">Placa (A → Z)</option>
+                <option value="PELOTAO_ASC">Pelotão e Número</option>
+              </select>
+            </div>
+
+            <div class="filter-actions">
+              <button type="reset" id="btn-clear-vehicle-filters" class="btn btn-secondary">
+                LIMPAR FILTROS
+              </button>
+            </div>
+          </form>
+        </search>
+
+        <!-- Tabela Responsiva de Veículos Adicionados -->
+        <section class="occurrences-section" aria-labelledby="vehicles-table-caption">
+          <div id="vehicles-loading-indicator" class="loading-state">
+            <div class="spinner" aria-hidden="true"></div>
+            <p>Carregando veículos adicionados diretamente do Banco de dados...</p>
+          </div>
+
+          <div id="vehicles-empty-state" class="empty-state" hidden>
+            <h3>Nenhum veículo encontrado</h3>
+            <p id="vehicles-empty-message">
+              Não há veículos correspondentes aos filtros informados ou cadastrados na coleção <code>veiculos</code>.
+            </p>
+          </div>
+
+          <div id="vehicles-table-region" tabindex="0" role="region" aria-labelledby="vehicles-table-caption"
+            class="table-wrapper" hidden>
+            <table class="occurrences-table vehicles-table">
+              <caption id="vehicles-table-caption" class="table-caption">
+                Frota de veículos adicionados e sincronizados em tempo real no banco de dados — Corpo de
+                Alunos
+              </caption>
+              <thead>
+                <tr>
+                  <th scope="col">Placa</th>
+                  <th scope="col">Nome (Proprietário / Aluno)</th>
+                  <th scope="col">Número</th>
+                  <th scope="col">Pelotão</th>
+                  <th scope="col">Marca / Modelo</th>
+                  <th scope="col">Cor</th>
+                  <th scope="col">Ações</th>
+                </tr>
+              </thead>
+              <tbody id="vehicles-tbody"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: VISUALIZAÇÃO COMPLETA E REVISÃO DO RELATÓRIO
+       ==================================================================== -->
+  <dialog id="detail-dialog" class="baa-dialog detail-dialog" aria-labelledby="detail-dialog-title">
+    <div class="dialog-header">
+      <div class="dialog-header-left">
+        <img src="./public/img_bm_logo.jpg" alt="" class="bm-logo-dialog" width="42" height="42">
+        <div>
+          <h2 id="detail-dialog-title" class="dialog-title">BOLETIM DE ATENDIMENTO (BA)</h2>
+          <p id="detail-dialog-subtitle" class="dialog-subtitle">Registro Acadêmico Oficial • Corpo de Alunos — EsFHEP Osório</p>
+        </div>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn-icon-close" aria-label="Fechar visualização do relatório"
+          autofocus>
+          ✕ Fechar
+        </button>
+      </form>
+    </div>
+
+    <!-- Barra de Decisão de Revisão do Corpo de Alunos -->
+    <div class="review-decision-bar">
+      <div class="review-decision-info">
+        <span class="review-decision-label">STATUS ATUAL:</span>
+        <span id="detail-current-status-badge" class="status-badge status-unreviewed">Não Revisado</span>
+        <span id="detail-reviewed-by" class="reviewed-by-meta"></span>
+      </div>
+
+      <div class="review-decision-actions">
+        <button type="button" id="btn-mark-revisado" class="btn btn-success">
+          ✓ MARCAR COMO REVISADO
+        </button>
+        <button type="button" id="btn-mark-indeferido" class="btn btn-danger">
+          ✕ MARCAR COMO INDEFERIDO
+        </button>
+        <button type="button" id="btn-mark-nao-revisado" class="btn btn-secondary btn-sm"
+          title="Voltar para Não Revisado">
+          Manter Não Revisado
+        </button>
+      </div>
+    </div>
+
+    <div class="review-helper-note">
+      <strong>Nota do Corpo de Alunos:</strong> Caso você feche esta visualização sem escolher <em>Revisado</em> ou
+      <em>Indeferido</em>, o relatório continuará com o status <strong>Não Revisado</strong>.
+    </div>
+
+    <div id="detail-dialog-body" class="dialog-body"></div>
+
+    <div class="dialog-footer">
+      <div class="dialog-footer-left">
+        <button type="button" id="btn-delete-single-from-detail" class="btn btn-danger-outline">
+          Excluir este Relatório (Requer Senha)
+        </button>
+      </div>
+      <div class="dialog-footer-right">
+        <button type="button" id="btn-edit-occurrence-from-detail" class="btn btn-warning">
+          ✏️ Editar Documento (Requer Senha)
+        </button>
+        <button type="button" id="btn-print-report" class="btn btn-primary">
+          Imprimir / Salvar PDF (A4)
+        </button>
+        <form method="dialog">
+          <button type="submit" value="close" class="btn btn-secondary">
+            Fechar
+          </button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: AUTENTICAÇÃO COM SENHA PARA INICIAR EDIÇÃO
+       ==================================================================== -->
+  <dialog id="auth-start-edit-dialog" class="baa-dialog auth-security-dialog" aria-labelledby="auth-start-edit-title">
+    <div class="dialog-header dialog-header-warning">
+      <div class="dialog-header-left">
+        <span class="security-shield-icon" aria-hidden="true">🔒</span>
+        <div>
+          <h2 id="auth-start-edit-title" class="dialog-title">AUTENTICAÇÃO — INICIAR EDIÇÃO DO BA</h2>
+          <p class="dialog-subtitle">Confirmação de segurança com senha do Corpo de Alunos</p>
+        </div>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon-close" aria-label="Cancelar">✕</button>
+      </form>
+    </div>
+    <form id="auth-start-edit-form" method="post" class="dialog-body" novalidate>
+      <div class="delete-warning-box">
+        <p>
+          Para desbloquear a edição dos dados do <strong id="auth-start-edit-ba-label">Boletim de Atendimento</strong>,
+          confirme sua senha numérica de administrador:
+        </p>
+        <p class="delete-monotonic-note">
+          Apenas os campos de dados preenchidos pelo autor da ocorrência poderão ser modificados. A numeração e os textos padrão do BAA são estritamente preservados.
+        </p>
+      </div>
+
+      <div id="auth-start-edit-error" class="alert-box alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="form-group">
+        <label for="auth-start-edit-password" class="input-label">
+          DIGITE SUA SENHA NUMÉRICA PARA INICIAR A EDIÇÃO <span class="required-mark">*</span>
+        </label>
+        <div class="password-input-wrapper">
+          <input type="password" id="auth-start-edit-password" name="password" class="m2-input"
+            inputmode="numeric" minlength="6" pattern="\d{6,}" placeholder="Digite sua senha de 6+ dígitos"
+            autocomplete="current-password" enterkeyhint="done" required>
+          <button type="button" id="toggle-auth-start-edit-password" class="password-toggle-btn"
+            aria-label="Mostrar ou ocultar senha" aria-pressed="false">
+            Mostrar
+          </button>
+        </div>
+      </div>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-auth-start-edit" class="btn btn-secondary" autofocus>
+          Cancelar
+        </button>
+        <button type="submit" id="btn-confirm-auth-start-edit" class="btn btn-warning">
+          🔓 CONFIRMAR SENHA E INICIAR EDIÇÃO
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: FORMULÁRIO DE EDIÇÃO DO BOLETIM DE ATENDIMENTO
+       ==================================================================== -->
+  <dialog id="edit-occurrence-dialog" class="baa-dialog edit-occurrence-dialog" aria-labelledby="edit-occurrence-title">
+    <div class="dialog-header">
+      <div class="dialog-header-left">
+        <img src="./public/img_bm_logo.jpg" alt="" class="bm-logo-dialog" width="42" height="42">
+        <div>
+          <h2 id="edit-occurrence-title" class="dialog-title">EDITAR INFORMAÇÕES DO BOLETIM DE ATENDIMENTO</h2>
+          <p id="edit-occurrence-subtitle" class="dialog-subtitle">Alteração restrita aos campos de dados inseridos pelo criador</p>
+        </div>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn-icon-close" aria-label="Fechar formulário de edição" autofocus>✕</button>
+      </form>
+    </div>
+
+    <!-- Banner informativo de campos fixos do sistema (não editáveis) -->
+    <div class="immutable-banner">
+      <div class="immutable-banner-header">
+        <span class="lock-icon" aria-hidden="true">🔒</span>
+        <span>TEXTOS PADRÃO E IDENTIFICAÇÃO DO SISTEMA (NÃO ALTERÁVEIS):</span>
+      </div>
+      <div class="immutable-grid">
+        <div class="immutable-item">
+          <span class="immutable-label">Documento Oficial</span>
+          <span id="edit-occ-badge-numero" class="immutable-value">BA Nº -</span>
+        </div>
+        <div class="immutable-item">
+          <span class="immutable-label">Unidade Oficial</span>
+          <span class="immutable-value">EsFHEP – Osório</span>
+        </div>
+        <div class="immutable-item">
+          <span class="immutable-label">Tipo de Relatório</span>
+          <span class="immutable-value">BA (Padrão BM)</span>
+        </div>
+        <div class="immutable-item">
+          <span class="immutable-label">Autor Original do Registro</span>
+          <span id="edit-occ-badge-autor" class="immutable-value">-</span>
+        </div>
+        <div class="immutable-item">
+          <span class="immutable-label">Cadastrado / Enviado em</span>
+          <span id="edit-occ-badge-created" class="immutable-value">-</span>
+        </div>
+        <div class="immutable-item">
+          <span class="immutable-label">Status de Revisão Atual</span>
+          <span id="edit-occ-badge-status" class="immutable-value">-</span>
+        </div>
+      </div>
+      <p class="immutable-note">
+        * Apenas os dados informados no atendimento podem ser alterados. A numeração oficial, textos informativos padronizados e a autoria militar permanecem intactos.
+      </p>
+    </div>
+
+    <form id="edit-occurrence-form" method="post" class="dialog-body" novalidate>
+      <div id="edit-occurrence-alert" class="alert-box alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <!-- 1. Natureza do Atendimento e Fato -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">1. Natureza do Atendimento e Fato</legend>
+        <div class="form-grid-3">
+          <div class="form-group span-2">
+            <label for="edit-occ-fato" class="input-label">Fato / Natureza da Ocorrência <span class="required-mark">*</span></label>
+            <input type="text" id="edit-occ-fato" name="fato" class="m2-input" required placeholder="Ex.: Acidente de Trânsito com Danos Materiais">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-violencia-domestica" class="input-label">Violência Doméstica</label>
+            <select id="edit-occ-violencia-domestica" name="violenciaDomestica" class="m2-select">
+              <option value="false">NÃO</option>
+              <option value="true">SIM</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-forma" class="input-label">Forma de Execução</label>
+            <input type="text" id="edit-occ-forma" name="forma" class="m2-input" placeholder="Ex.: Consumado, Tentado">
+          </div>
+          <div class="form-group span-2">
+            <label for="edit-occ-informe-forma" class="input-label">Detalhamento da Forma</label>
+            <input type="text" id="edit-occ-informe-forma" name="informeForma" class="m2-input" placeholder="Detalhes complementares sobre o fato">
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 2. Atendimento e Prazos -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">2. Atendimento, Prazos e Forma de Recebimento</legend>
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="edit-occ-data" class="input-label">Data da Ocorrência <span class="required-mark">*</span></label>
+            <input type="date" id="edit-occ-data-picker" class="m2-input">
+            <input type="text" id="edit-occ-data" name="dataOcorrencia" class="m2-input" placeholder="DD/MM/AAAA" style="margin-top: 4px;">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-inicio" class="input-label">Início do Atendimento</label>
+            <input type="text" id="edit-occ-inicio" name="inicioAtendimento" class="m2-input" placeholder="Ex.: 08:30">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-fim" class="input-label">Fim do Atendimento</label>
+            <input type="text" id="edit-occ-fim" name="fimAtendimento" class="m2-input" placeholder="Ex.: 09:15">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-forma-recebimento" class="input-label">Forma de Recebimento</label>
+            <select id="edit-occ-forma-recebimento" name="formaRecebimento" class="m2-select">
+              <option value="Pessoalmente">Pessoalmente</option>
+              <option value="Telefone">Telefone</option>
+              <option value="Outros">Outros</option>
+            </select>
+          </div>
+          <div class="form-group span-2">
+            <label for="edit-occ-especificar-forma" class="input-label">Especificar Forma de Recebimento</label>
+            <input type="text" id="edit-occ-especificar-forma" name="especificarFormaRecebimento" class="m2-input" placeholder="Ex.: Rádio, Solicitação Interna">
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 3. Localidade da Ocorrência -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">3. Localidade da Ocorrência</legend>
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="edit-occ-cidade" class="input-label">Cidade / Município</label>
+            <input type="text" id="edit-occ-cidade" name="cidade" class="m2-input" placeholder="Ex.: Osório">
+          </div>
+          <div class="form-group span-2">
+            <label for="edit-occ-logradouro" class="input-label">Logradouro (Rua, Av.)</label>
+            <input type="text" id="edit-occ-logradouro" name="logradouro" class="m2-input" placeholder="Ex.: Av. Getúlio Vargas">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-bairro" class="input-label">Bairro</label>
+            <input type="text" id="edit-occ-bairro" name="bairro" class="m2-input" placeholder="Ex.: Centro">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-numero" class="input-label">Número</label>
+            <input type="text" id="edit-occ-numero" name="numero" class="m2-input" placeholder="Ex.: 123 ou S/N">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-complemento" class="input-label">Complemento</label>
+            <input type="text" id="edit-occ-complemento" name="complemento" class="m2-input" placeholder="Ex.: Apto 201">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-area" class="input-label">Área</label>
+            <select id="edit-occ-area" name="area" class="m2-select">
+              <option value="Urbana">Urbana</option>
+              <option value="Rural">Rural</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-tipo-local" class="input-label">Tipo de Local</label>
+            <input type="text" id="edit-occ-tipo-local" name="tipoLocal" class="m2-input" placeholder="Ex.: Via Pública">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-finalidade-local" class="input-label">Finalidade do Local</label>
+            <input type="text" id="edit-occ-finalidade-local" name="finalidadeLocal" class="m2-input" placeholder="Ex.: Residencial, Comercial">
+          </div>
+          <div class="form-group span-3">
+            <label for="edit-occ-ponto-referencia" class="input-label">Ponto de Referência</label>
+            <input type="text" id="edit-occ-ponto-referencia" name="pontoReferencia" class="m2-input" placeholder="Ex.: Em frente à praça central">
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 4. Pessoas Atendidas / Envolvidas -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">4. Identificação de Pessoas Atendidas / Envolvidas</legend>
+        <div class="form-grid-3">
+          <div class="form-group span-2">
+            <label for="edit-occ-nome-pessoa" class="input-label">Nome da Pessoa / Envolvidos</label>
+            <input type="text" id="edit-occ-nome-pessoa" name="nomePessoa" class="m2-input" placeholder="Nome completo da pessoa atendida ou partes">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-data-nasc" class="input-label">Data de Nascimento</label>
+            <input type="text" id="edit-occ-data-nasc" name="dataNascimento" class="m2-input" placeholder="DD/MM/AAAA">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-tipo-doc" class="input-label">Tipo de Documento</label>
+            <input type="text" id="edit-occ-tipo-doc" name="tipoDocumento" class="m2-input" placeholder="Ex.: RG, CPF, CNH">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-doc-num" class="input-label">Número do Documento</label>
+            <input type="text" id="edit-occ-doc-num" name="documentoNumero" class="m2-input" placeholder="Ex.: 1234567890">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-orgao-exp" class="input-label">Órgão Expedidor / UF</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="edit-occ-orgao-exp" name="orgaoExpedidor" class="m2-input" placeholder="Ex.: SSP" style="flex: 1;">
+              <input type="text" id="edit-occ-uf" name="uf" class="m2-input" placeholder="UF" maxlength="2" style="width: 60px; text-transform: uppercase;">
+            </div>
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-cnh-cat" class="input-label">CNH Categoria</label>
+            <input type="text" id="edit-occ-cnh-cat" name="cnhCategoria" class="m2-input" placeholder="Ex.: AB">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-cnh-val" class="input-label">CNH Validade</label>
+            <input type="text" id="edit-occ-cnh-val" name="cnhValidade" class="m2-input" placeholder="DD/MM/AAAA">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-passaporte-pais" class="input-label">Passaporte (País / Validade)</label>
+            <div style="display: flex; gap: 8px;">
+              <input type="text" id="edit-occ-passaporte-pais" name="passaportePaisEmissor" class="m2-input" placeholder="País" style="flex: 1;">
+              <input type="text" id="edit-occ-passaporte-val" name="passaporteValidade" class="m2-input" placeholder="Validade" style="flex: 1;">
+            </div>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 5. Providências Adotadas -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">5. Providências Adotadas</legend>
+        <div class="form-group">
+          <label for="edit-occ-providencias" class="input-label">Providências Tomadas pela Guarnição</label>
+          <textarea id="edit-occ-providencias" name="providencias" class="m2-textarea" rows="3" placeholder="Descreva as providências adotadas no local"></textarea>
+        </div>
+      </fieldset>
+
+      <!-- 6. Guarnição e Viatura -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">6. Informações Complementares e Guarnição</legend>
+        <div class="form-grid-3">
+          <div class="form-group">
+            <label for="edit-occ-viatura-num" class="input-label">Prefixo / Nº Viatura</label>
+            <input type="text" id="edit-occ-viatura-num" name="viaturaNumero" class="m2-input" placeholder="Ex.: 1234">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-viatura-mod" class="input-label">Modelo da Viatura</label>
+            <input type="text" id="edit-occ-viatura-mod" name="viaturaModelo" class="m2-input" placeholder="Ex.: Duster, Hilux">
+          </div>
+          <div class="form-group">
+            <label for="edit-occ-outros-atendentes" class="input-label">Outros Atendentes</label>
+            <input type="text" id="edit-occ-outros-atendentes" name="outrosAtendentes" class="m2-input" placeholder="Outros militares da guarnição">
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 7. Histórico Completo da Ocorrência -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">7. Histórico Completo da Ocorrência</legend>
+        <div class="form-group">
+          <label for="edit-occ-historico" class="input-label">Relato Circunstanciado dos Fatos <span class="required-mark">*</span></label>
+          <p class="form-hint">Edite o relato oficial com o mesmo padrão visual do relatório original. Suporta formatação com <code>*negrito*</code>, <code>_itálico_</code> e <code>- itens de lista</code>.</p>
+          
+          <div class="ba-narrative-editor-card">
+            <div class="ba-narrative-toolbar">
+              <div class="ba-narrative-toolbar-tools">
+                <span style="font-size: 0.76rem; font-weight: 700; color: var(--bm-text-secondary); margin-right: 4px;">Atalhos:</span>
+                <button type="button" class="ba-format-chip" id="btn-format-bold" title="Formatar texto selecionado em negrito (Ctrl+B ou *texto*)">
+                  <strong>B</strong> Negrito <kbd class="ba-kbd-badge">Ctrl+B</kbd>
+                </button>
+                <button type="button" class="ba-format-chip" id="btn-format-italic" title="Formatar texto selecionado em itálico (Ctrl+I ou _texto_)">
+                  <em>I</em> Itálico <kbd class="ba-kbd-badge">Ctrl+I</kbd>
+                </button>
+                <button type="button" class="ba-format-chip" id="btn-format-list" title="Inserir item de lista (- item)">
+                  • Lista
+                </button>
+              </div>
+              <div id="edit-occ-narrative-counter" class="ba-narrative-meta" aria-live="polite">0 caracteres • 0 palavras</div>
+            </div>
+            <textarea id="edit-occ-historico" name="historicoOcorrencia" class="m2-textarea ba-narrative-textarea" rows="15" required placeholder="Digite ou revise o histórico completo e circunstanciado da ocorrência conforme o padrão do Corpo de Alunos..."></textarea>
+          </div>
+        </div>
+      </fieldset>
+
+      <!-- 8. Veículos Abordados -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">8. Veículos Abordados Vinculados</legend>
+        <p class="form-hint">Vincule os veículos abordados nesta ocorrência. Selecione um veículo já registrado no sistema para preenchimento automático ou adicione manualmente.</p>
+        <div id="edit-occ-veiculos-container" class="veiculos-abordados-edit-list"></div>
+        <div class="veiculos-abordados-actions" style="margin-top: 10px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;">
+          <button type="button" id="btn-open-select-registered-vehicle" class="btn btn-primary btn-sm">
+            🔍 Selecionar dos Veículos Registrados
+          </button>
+          <button type="button" id="btn-add-veiculo-abordado" class="btn btn-secondary btn-sm">
+            ➕ Adicionar em Branco (Manual)
+          </button>
+        </div>
+      </fieldset>
+
+      <!-- 9. Imagens Anexadas da Ocorrência -->
+      <fieldset class="ba-edit-fieldset">
+        <legend class="ba-edit-legend">9. Imagens Anexadas da Ocorrência</legend>
+        <p class="form-hint">
+          Fotos comprobatórias da ocorrência. As imagens são automaticamente redimensionadas (máx. 800px), convertidas para JPEG e compactadas em Base64, no mesmo padrão do aplicativo móvel <code>BAA-alunos</code>.
+        </p>
+
+        <!-- Barra de Ações de Upload e Métricas -->
+        <div class="edit-occ-images-header">
+          <div class="edit-occ-images-controls">
+            <label for="input-edit-occ-add-image" class="btn btn-primary btn-sm" style="cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+              <span aria-hidden="true">📷</span> Adicionar Imagens
+            </label>
+            <input
+              type="file"
+              id="input-edit-occ-add-image"
+              accept="image/*"
+              multiple
+              style="display: none;"
+            >
+            <span class="text-muted" style="font-size: 0.8rem;">
+              Formatos aceitos: JPG, PNG, WEBP (compactadas em JPEG ≤ 65 KB/foto)
+            </span>
+          </div>
+
+          <div class="edit-occ-images-budget">
+            <span id="edit-occ-images-count-badge" class="badge">0 fotos</span>
+            <span id="edit-occ-images-size-badge" class="badge badge-secondary" style="margin-left: 6px;">0 KB</span>
+          </div>
+        </div>
+
+        <div id="edit-occ-images-processing-alert" class="alert-box alert-success" style="margin-top: 8px;" hidden>
+          ⏳ Processando e compactando imagens em JPEG...
+        </div>
+
+        <!-- Grade de fotos anexadas -->
+        <div id="edit-occ-images-container" class="edit-occ-images-grid" role="region" aria-label="Fotos anexadas ao relatório">
+          <!-- Renderizado dinamicamente via JS -->
+        </div>
+      </fieldset>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-edit-occurrence" class="btn btn-secondary">
+          Cancelar Edição
+        </button>
+        <button type="submit" id="btn-submit-edit-occurrence" class="btn btn-warning">
+          💾 SALVAR ALTERAÇÕES NO FIREBASE (REQUER SENHA)
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: AUTENTICAÇÃO COM SENHA PARA SALVAR ALTERAÇÕES
+       ==================================================================== -->
+  <dialog id="auth-save-edit-dialog" class="baa-dialog auth-security-dialog" aria-labelledby="auth-save-edit-title">
+    <div class="dialog-header dialog-header-warning">
+      <div class="dialog-header-left">
+        <span class="security-shield-icon" aria-hidden="true">🔒</span>
+        <div>
+          <h2 id="auth-save-edit-title" class="dialog-title">CONFIRMAÇÃO — SALVAR NO FIREBASE</h2>
+          <p class="dialog-subtitle">Autenticação obrigatória com senha do Corpo de Alunos</p>
+        </div>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon-close" aria-label="Cancelar">✕</button>
+      </form>
+    </div>
+    <form id="auth-save-edit-form" method="post" class="dialog-body" novalidate>
+      <div class="delete-warning-box">
+        <p>
+          Para confirmar e salvar definitivamente as alterações do <strong id="auth-save-edit-ba-label">Boletim de Atendimento</strong> no Cloud Firestore, confirme sua senha numérica:
+        </p>
+        <p class="delete-monotonic-note">
+          Suas alterações serão registradas no Firebase com auditoria do militar do Corpo de Alunos autenticado.
+        </p>
+      </div>
+
+      <div id="auth-save-edit-error" class="alert-box alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="form-group">
+        <label for="auth-save-edit-password" class="input-label">
+          DIGITE SUA SENHA NUMÉRICA PARA SALVAR NO FIREBASE <span class="required-mark">*</span>
+        </label>
+        <div class="password-input-wrapper">
+          <input type="password" id="auth-save-edit-password" name="password" class="m2-input"
+            inputmode="numeric" minlength="6" pattern="\d{6,}" placeholder="Digite sua senha de 6+ dígitos"
+            autocomplete="current-password" enterkeyhint="done" required>
+          <button type="button" id="toggle-auth-save-edit-password" class="password-toggle-btn"
+            aria-label="Mostrar ou ocultar senha" aria-pressed="false">
+            Mostrar
+          </button>
+        </div>
+      </div>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-auth-save-edit" class="btn btn-secondary" autofocus>
+          Cancelar
+        </button>
+        <button type="submit" id="btn-confirm-auth-save-edit" class="btn btn-warning">
+          💾 CONFIRMAR SENHA E GRAVAR NO FIREBASE
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: CONFIRMAÇÃO DE EXCLUSÃO DE RELATÓRIO COM SENHA
+       ==================================================================== -->
+  <dialog id="delete-confirm-dialog" class="baa-dialog delete-dialog" aria-labelledby="delete-dialog-title">
+    <div class="dialog-header dialog-header-danger">
+      <div>
+        <h2 id="delete-dialog-title" class="dialog-title">CONFIRMAR EXCLUSÃO DE RELATÓRIOS</h2>
+        <p class="dialog-subtitle">Ação irreversível no banco de dados!</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon-close" aria-label="Cancelar exclusão">
+          ✕
+        </button>
+      </form>
+    </div>
+
+    <form id="delete-confirm-form" method="post" class="dialog-body" novalidate>
+      <div class="delete-warning-box">
+        <p>
+          Você selecionou <strong id="delete-modal-count">0</strong> relatório(s) para exclusão permanente do Banco de
+          dados:
+        </p>
+        <ul id="delete-modal-list" class="delete-reports-list"></ul>
+        <p class="delete-monotonic-note">
+          A numeração sequencial oficial (<code>metadata/occurrences_counter</code>) será preservada para manter a
+          sequência dos próximos relatórios no app <code>BAA_alunos</code>.
+        </p>
+      </div>
+
+      <div id="delete-auth-error" class="alert-box alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="form-group">
+        <label for="delete-confirm-password" class="input-label">
+          DIGITE SUA SENHA NUMÉRICA PARA CONFIRMAR A EXCLUSÃO <span class="required-mark">*</span>
+        </label>
+        <div class="password-input-wrapper">
+          <input type="password" id="delete-confirm-password" name="confirmPassword" class="m2-input"
+            inputmode="numeric" minlength="6" pattern="\d{6,}" placeholder="Confirme com sua senha numérica"
+            autocomplete="current-password" enterkeyhint="done" required>
+          <button type="button" id="toggle-delete-password" class="password-toggle-btn"
+            aria-label="Mostrar senha de confirmação" aria-pressed="false">
+            Mostrar
+          </button>
+        </div>
+      </div>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-delete-modal" class="btn btn-secondary" autofocus>
+          Cancelar
+        </button>
+        <button type="submit" id="btn-confirm-delete-submit" class="btn btn-danger">
+          CONFIRMAR SENHA E EXCLUIR PERMANENTEMENTE
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: VISUALIZAÇÃO DETALHADA DO VEÍCULO
+       ==================================================================== -->
+  <dialog id="vehicle-detail-dialog" class="baa-dialog vehicle-detail-dialog" aria-labelledby="vehicle-detail-title">
+    <div class="dialog-header">
+      <div class="dialog-header-left">
+        <img src="./public/img_bm_logo.jpg" alt="" class="bm-logo-dialog" width="42" height="42">
+        <div>
+          <h2 id="vehicle-detail-title" class="dialog-title">DETALHES DO VEÍCULO</h2>
+          <p class="dialog-subtitle">Frota Cadastrada no Banco de dados • Corpo de Alunos — EsFHEP Osório</p>
+        </div>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="close" class="btn-icon-close" aria-label="Fechar detalhes do veículo" autofocus>
+          ✕ Fechar
+        </button>
+      </form>
+    </div>
+
+    <div id="vehicle-detail-body" class="dialog-body"></div>
+
+    <div class="dialog-footer">
+      <div class="dialog-footer-left">
+        <button type="button" id="btn-delete-from-vehicle-detail" class="btn btn-danger-outline">
+          Excluir Veículo
+        </button>
+      </div>
+      <div class="dialog-footer-right">
+        <button type="button" id="btn-edit-from-vehicle-detail" class="btn btn-primary">
+          ✎ Editar Veículo
+        </button>
+        <form method="dialog">
+          <button type="submit" value="close" class="btn btn-secondary">
+            Fechar
+          </button>
+        </form>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: ADICIONAR OU EDITAR VEÍCULO (7 CAMPOS OBRIGATÓRIOS)
+       ==================================================================== -->
+  <dialog id="vehicle-form-dialog" class="baa-dialog vehicle-form-dialog" aria-labelledby="vehicle-form-title">
+    <div class="dialog-header">
+      <div class="dialog-header-left">
+        <img src="./public/img_bm_logo.jpg" alt="" class="bm-logo-dialog" width="42" height="42">
+        <div>
+          <h2 id="vehicle-form-title" class="dialog-title">ADICIONAR NOVO VEÍCULO</h2>
+          <p id="vehicle-form-subtitle" class="dialog-subtitle">
+            Todos os 7 campos (nome, número, placa, marca, modelo, cor e pelotão) são obrigatórios
+          </p>
+        </div>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon-close" aria-label="Fechar formulário de veículo">
+          ✕
+        </button>
+      </form>
+    </div>
+
+    <form id="vehicle-form" method="post" class="dialog-body" novalidate>
+      <div class="admin-firestore-notice">
+        <strong>Preenchimento Obrigatório:</strong> Para salvar o veículo no Banco de dados, preencha
+        obrigatoriamente todos os campos abaixo: <strong>Nome</strong>, <strong>Número</strong>, <strong>Placa</strong>,
+        <strong>Marca</strong>, <strong>Modelo</strong>, <strong>Cor</strong> e <strong>Pelotão</strong>.
+      </div>
+
+      <div id="vehicle-form-alert" class="alert-box alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="vehicle-form-grid">
+        <div class="form-group vehicle-col-full">
+          <label for="veh-nome" class="input-label">
+            NOME (PROPRIETÁRIO / ALUNO) <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-nome" name="nome" class="m2-input uppercase-input"
+            placeholder="Ex: ALESSANDRO GONÇALVES ALVES JUNIOR" maxlength="120" enterkeyhint="next" required>
+        </div>
+
+        <div class="form-group">
+          <label for="veh-numero" class="input-label">
+            NÚMERO (NÚMERO DO ALUNO) <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-numero" name="numero" class="m2-input" placeholder="Ex: 01" maxlength="30"
+            autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="next" required>
+        </div>
+
+        <div class="form-group">
+          <label for="veh-placa" class="input-label">
+            PLACA <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-placa" name="placa" class="m2-input uppercase-input" placeholder="Ex: IOJ1A07"
+            maxlength="10" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next"
+            required>
+        </div>
+
+        <div class="form-group">
+          <label for="veh-marca" class="input-label">
+            MARCA <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-marca" name="marca" class="m2-input"
+            placeholder="Ex: Renault, Chevrolet, Volkswagen" maxlength="80" enterkeyhint="next" required>
+        </div>
+
+        <div class="form-group">
+          <label for="veh-modelo" class="input-label">
+            MODELO <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-modelo" name="modelo" class="m2-input" placeholder="Ex: CLIO, ONIX, GOL"
+            maxlength="80" enterkeyhint="next" required>
+        </div>
+
+        <div class="form-group">
+          <label for="veh-cor" class="input-label">
+            COR <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-cor" name="cor" class="m2-input" placeholder="Ex: Prata, Preto, Branco, Cinza"
+            maxlength="60" enterkeyhint="next" required>
+        </div>
+
+        <div class="form-group">
+          <label for="veh-pelotao" class="input-label">
+            PELOTÃO <span class="required-mark">*</span>
+          </label>
+          <input type="text" id="veh-pelotao" name="pelotao" list="pelotoes-datalist" class="m2-input"
+            placeholder="Ex: 1º Pelotão" maxlength="60" enterkeyhint="done" required>
+          <datalist id="pelotoes-datalist">
+            <option value="1º Pelotão"></option>
+            <option value="2º Pelotão"></option>
+            <option value="3º Pelotão"></option>
+            <option value="4º Pelotão"></option>
+            <option value="5º Pelotão"></option>
+            <option value="Corpo de Alunos"></option>
+          </datalist>
+        </div>
+      </div>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-vehicle-form" class="btn btn-secondary">
+          Cancelar
+        </button>
+        <button type="submit" id="btn-save-vehicle-submit" class="btn btn-primary">
+          SALVAR VEÍCULO NO BANCO DE DADOS
+        </button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: CONFIRMAÇÃO DE EXCLUSÃO DE VEÍCULO
+       ==================================================================== -->
+  <dialog id="vehicle-delete-dialog" class="baa-dialog delete-dialog" aria-labelledby="vehicle-delete-title">
+    <div class="dialog-header dialog-header-danger">
+      <div>
+        <h2 id="vehicle-delete-title" class="dialog-title">EXCLUIR VEÍCULO CADASTRADO</h2>
+        <p class="dialog-subtitle">Remoção permanente da coleção <code>veiculos</code> no Banco de dados</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon-close" aria-label="Cancelar exclusão de veículo">
+          ✕
+        </button>
+      </form>
+    </div>
+
+    <div class="dialog-body">
+      <div class="delete-warning-box">
+        <p>Tem certeza de que deseja excluir permanentemente o seguinte veículo do Banco de dados?</p>
+        <div id="vehicle-delete-summary" class="vehicle-delete-summary"></div>
+      </div>
+
+      <div id="vehicle-delete-error" class="alert-box alert-error" role="alert" aria-live="assertive" hidden></div>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-vehicle-delete" class="btn btn-secondary" autofocus>
+          Cancelar
+        </button>
+        <button type="button" id="btn-confirm-vehicle-delete" class="btn btn-danger">
+          CONFIRMAR E EXCLUIR VEÍCULO
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: SELECIONAR VEÍCULO REGISTRADO NO SISTEMA
+       ==================================================================== -->
+  <dialog id="select-registered-vehicle-dialog" class="baa-dialog select-vehicle-dialog" aria-labelledby="select-registered-vehicle-title">
+    <div class="dialog-header">
+      <div>
+        <h2 id="select-registered-vehicle-title" class="dialog-title">SELECIONAR VEÍCULO CADASTRADO</h2>
+        <p class="dialog-subtitle">Pesquise e selecione um veículo da base para vincular automaticamente à ocorrência</p>
+      </div>
+      <form method="dialog">
+        <button type="submit" value="cancel" id="btn-close-select-vehicle-dialog" class="btn-icon-close" aria-label="Fechar janela de seleção de veículo">
+          ✕
+        </button>
+      </form>
+    </div>
+
+    <div class="dialog-body select-vehicle-dialog-body">
+      <!-- Barra de Busca com feedback em tempo real -->
+      <div class="select-vehicle-search-box">
+        <div class="search-input-wrapper" style="position: relative; width: 100%;">
+          <input
+            type="search"
+            id="input-search-registered-vehicles"
+            class="m2-input select-vehicle-search-input"
+            placeholder="🔍 Pesquisar por placa, modelo, marca, aluno/proprietário ou pelotão..."
+            autocomplete="off"
+            aria-label="Pesquisar veículo registrado"
+          >
+          <button type="button" id="btn-clear-vehicle-search" class="btn-clear-vehicle-search" aria-label="Limpar campo de pesquisa" hidden>✕</button>
+        </div>
+        <div class="select-vehicle-search-meta">
+          <span id="select-vehicle-count" class="badge">Carregando veículos...</span>
+          <span class="text-muted" style="font-size: 0.78rem;">Clique em <strong>"➕ Selecionar e Vincular"</strong> para preencher automaticamente</span>
+        </div>
+      </div>
+
+      <!-- Lista Rolável de Veículos -->
+      <div id="select-vehicle-list" class="select-vehicle-list" role="region" aria-label="Veículos cadastrados disponíveis">
+        <!-- Itens inseridos dinamicamente via JS -->
+      </div>
+
+      <div class="dialog-footer-inline">
+        <button type="button" id="btn-cancel-select-vehicle" class="btn btn-secondary">
+          Cancelar
+        </button>
+        <button type="button" id="btn-fallback-manual-add" class="btn btn-secondary-outline">
+          ➕ Adicionar em Branco (Manual)
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- ====================================================================
+       MODAL NATIVO <dialog>: VISUALIZAR IMAGEM AMPLIADA (LIGHTBOX)
+       ==================================================================== -->
+  <dialog id="image-lightbox-dialog" class="baa-dialog image-lightbox-dialog" aria-labelledby="lightbox-title">
+    <div class="dialog-header">
+      <h3 id="lightbox-title" class="dialog-title">FOTO DA OCORRÊNCIA</h3>
+      <form method="dialog">
+        <button type="submit" value="cancel" class="btn-icon-close" aria-label="Fechar visualização de imagem">✕</button>
+      </form>
+    </div>
+    <div class="dialog-body" style="padding: 1.25rem; text-align: center; background: #0b1329;">
+      <img id="lightbox-image" src="" alt="Imagem ampliada da ocorrência" style="max-width: 100%; max-height: 75vh; object-fit: contain; border-radius: 4px; box-shadow: 0 4px 16px rgba(0,0,0,0.5);">
+    </div>
+    <div class="dialog-footer-inline" style="justify-content: flex-end; padding: 0.75rem 1.25rem;">
+      <form method="dialog">
+        <button type="submit" class="btn btn-secondary">Fechar</button>
+      </form>
+    </div>
+  </dialog>
+  <div id="print-area" class="print-area" aria-hidden="true"></div>
+
+  <script type="module" src="./src/app.js"></script>
+</body>
+
+</html>
+
